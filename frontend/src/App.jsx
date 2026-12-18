@@ -1,14 +1,35 @@
 
-import { useState } from "react";
+
+import { useState, useEffect } from "react";
 
 import Navbar from "./components/Navbar";
 import Hero from "./components/Hero";
 import ProductCard from "./components/ProductCard";
-import products from "./assets/data/products";
+import API from "./services/api";
 
 import "./App.css";
 
 function App() {
+  const [products, setProducts] = useState([]);
+
+const [loading, setLoading] = useState(true);
+
+const [error, setError] = useState("");
+
+useEffect(() => {
+
+  API.get("products/")
+    .then((response) => {
+      setProducts(response.data);
+      setLoading(false);
+    })
+    .catch((error) => {
+      console.error("Error fetching products:", error);
+      setError("Unable to load products.");
+      setLoading(false);
+    });
+
+}, []);
 
   // Cart state
   const [cart, setCart] = useState([]);
@@ -130,24 +151,30 @@ function App() {
         </div>
 
         {/* Product list */}
-        <div className="product-grid" id="shop">
+       <div className="product-grid" id="shop">
 
-          {filteredProducts.length > 0 ? (
-            filteredProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                onAddToCart={addToCart}
-                onWishlist={toggleWishlist}
-              />
-            ))
-          ) : (
-            <p className="no-products">
-              No products found.
-            </p>
-          )}
+  {loading ? (
+    <p>Loading products...</p>
+  ) : error ? (
+    <p>{error}</p>
+  ) : filteredProducts.length > 0 ? (
 
-        </div>
+    filteredProducts.map((product) => (
+      <ProductCard
+        key={product.id}
+        product={product}
+        onAddToCart={addToCart}
+        onWishlist={toggleWishlist}
+      />
+    ))
+
+  ) : (
+    <p className="no-products">
+      No products found.
+    </p>
+  )}
+
+</div>
 
       </section>
 
