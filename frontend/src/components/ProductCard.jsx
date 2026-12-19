@@ -1,13 +1,41 @@
 
-function ProductCard({ product, onAddToCart, onWishlist }) {
+function ProductCard({
+  product,
+  onAddToCart,
+  onWishlist,
+  isWishlisted,
+  onProductClick
+}) {
   return (
-    <div className="product-card">
+          <div
+          className="product-card"
+          id={`product-${product.id}`}
+        >
 
-      <div className="product-image">
+      {/* PRODUCT IMAGE */}
+      <div className="product-image-container">
+
         <img
           src={product.image}
           alt={product.name}
+          className="product-image"
+          onClick={() => onProductClick(product)}
         />
+
+        {/* WISHLIST HEART */}
+        <button
+          className={`wishlist-btn ${
+            isWishlisted ? "active" : ""
+          }`}
+          onClick={() => onWishlist(product)}
+          aria-label={
+            isWishlisted
+              ? "Remove from wishlist"
+              : "Add to wishlist"
+          }
+        >
+          {isWishlisted ? "♥" : "♡"}
+        </button>
 
         {product.badge && (
           <span className="product-badge">
@@ -15,32 +43,35 @@ function ProductCard({ product, onAddToCart, onWishlist }) {
           </span>
         )}
 
-        <button
-          className="wishlist-button"
-          onClick={() => onWishlist(product)}
-          aria-label="Add to wishlist"
-        >
-          ♡
-        </button>
       </div>
 
+      {/* PRODUCT DETAILS */}
       <div className="product-info">
+
         <p className="product-category">
           {product.category}
         </p>
 
-        <h3>{product.name}</h3>
+        <h3 onClick={() => onProductClick(product)}
+         className="clickable-product-name">{product.name}</h3>
+        
 
         <div className="product-bottom">
-          <strong>${product.price.toFixed(2)}</strong>
+          <strong>
+            ${Number(product.price).toFixed(2)}
+          </strong>
 
           <button
-            className="add-button"
-            onClick={() => onAddToCart(product)}
-          >
-            Add +
-          </button>
+              className="product-add-btn"
+              onClick={() => onAddToCart(product)}
+              disabled={Number(product.stock ?? 0) <= 0}
+            >
+              {Number(product.stock ?? 0) > 0
+                ? "Add to Cart +"
+                : "Out of Stock"}
+            </button>
         </div>
+
       </div>
 
     </div>

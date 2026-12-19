@@ -18,7 +18,7 @@ function Hero() {
           Find your perfect style with StyleNest.
         </p>
 
-        <a href="#shop" className="shop-button">
+        <a href="#categories" className="shop-button">
           Shop Now →
         </a>
       </div>

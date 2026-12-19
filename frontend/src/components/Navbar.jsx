@@ -6,22 +6,22 @@ function Navbar({ cartCount, onCartClick }) {
 
       <nav className="nav-links">
         <a href="#home">Home</a>
-        <a href="#shop">Shop</a>
+        <a href="#categories">Shop</a>
         <a href="#categories">Categories</a>
         <a href="#about">About</a>
       </nav>
 
       <div className="nav-actions">
-        <button className="icon-button" aria-label="Wishlist">
+       <a href="#wishlist"> <button className="icon-button" aria-label="Wishlist">
           ♡
-        </button>
+        </button></a>
 
-        <button
+       <a href="#cart"> <button
           className="cart-button"
           onClick={onCartClick}
         >
-          🛍 Cart ({cartCount})
-        </button>
+         🛍  Cart  ({cartCount})
+        </button></a>
       </div>
     </header>
   );
