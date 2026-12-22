@@ -1683,3 +1683,23 @@
   display: inline-block;
   text-decoration: none;
 }
+/* ===================================
+   WISHLIST OUT OF STOCK BUTTON
+=================================== */
+
+.wishlist-section .wishlist-card button.product-add-btn:disabled {
+  background-color: #aaa !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 8px;
+  padding: 14px 20px;
+  cursor: not-allowed;
+  opacity: 1 !important;
+  font-weight: 600;
+}
+
+/* Prevent hover color changes */
+.wishlist-section .wishlist-card button.product-add-btn:disabled:hover {
+  background-color: #aaa !important;
+  color: #ffffff !important;
+}

@@ -1,5 +1,7 @@
 function Navbar({
   cartCount,
+  onHomeClick,
+  onNavigate,
   onCartClick,
   isLoggedIn,
   userEmail,
@@ -16,11 +18,48 @@ function Navbar({
 
       {/* NAVIGATION LINKS */}
       <nav className="nav-links">
-        <a href="#home">Home</a>
-        <a href="#categories">Shop</a>
-        <a href="#categories">Categories</a>
-        <a href="#about">About</a>
-      </nav>
+
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              onHomeClick();
+            }}
+          >
+            Home
+          </a>
+
+          <a
+            href="#categories"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate("categories");
+            }}
+          >
+            Shop
+          </a>
+
+          <a
+            href="#categories"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate("categories");
+            }}
+          >
+            Categories
+          </a>
+
+          <a
+            href="#about"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate("about");
+            }}
+          >
+            About
+          </a>
+
+        </nav>
 
       {/* RIGHT SIDE ACTIONS */}
       <div className="nav-actions">
@@ -30,9 +69,13 @@ function Navbar({
           href="#wishlist"
           className="icon-button"
           aria-label="Wishlist"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigate("wishlist");
+          }}
         >
           ♡
-        </a>
+        </a>  
 
         {/* CUSTOMER ACCOUNT */}
         <div className="navbar-account">

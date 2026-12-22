@@ -32,11 +32,18 @@ function Wishlist({ wishlist, onRemove, onAddToCart }) {
               </p>
 
               {/* ADD TO CART */}
-             <button onClick={() => { onAddToCart(product); onRemove(product);
-                }}
-                  >
-                  Add to Cart
-                </button>
+            <button
+              type="button"
+              className={`product-add-btn ${
+                Number(product.stock ?? 0) <= 0 ? "out-of-stock" : ""
+              }`}
+              disabled={Number(product.stock ?? 0) <= 0}
+              onClick={() => onAddToCart(product)}
+            > 
+              {Number(product.stock ?? 0) <= 0
+                ? "Out of Stock"
+                : "Add to Cart"}
+            </button>
 
               {/* REMOVE FROM WISHLIST */}
               <button onClick={() => onRemove(product)}>

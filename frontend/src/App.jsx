@@ -177,7 +177,42 @@ useEffect(() => {
 
   searchRef.current?.focus();
 };
+// RETURN TO HOME PAGE
+const handleHome = () => {
+  setShowLogin(false);
+  setShowRegister(false);
+  setShowForgotPassword(false);
+  setShowCheckout(false);
+  setShowCart(false);
+  setSelectedProduct(null);
 
+  setCategory("All");
+  setSearch("");
+  setSearchInput("");
+  setCurrentPage(1);
+
+  window.scrollTo({
+    top: 0,
+    behavior: "smooth",
+  });
+};
+{/*NAVIGATE TO HOME PAGE SECTIONS*/}
+    const handleNavigate = (sectionId) => {
+      setShowLogin(false);
+      setShowRegister(false);
+      setShowForgotPassword(false);
+      setShowCheckout(false);
+      setShowCart(false);
+      setSelectedProduct(null);
+
+  // Wait for React to display the homepage
+      setTimeout(() => {
+         document.getElementById(sectionId)?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+           });
+           }, 100);
+           };
   // CATEGORY FILTER
   const handleCategory = (selectedCategory) => {
   setCategory(selectedCategory);
@@ -191,25 +226,38 @@ useEffect(() => {
 
   // ADD TO CART
   const addToCart = (product) => {
-    setCart((previousCart) => {
-      const existingProduct = previousCart.find(
-        (item) => item.id === product.id
-      );
 
-      if (existingProduct) {
-        return previousCart.map((item) =>
-          item.id === product.id
-            ? { ...item, quantity: item.quantity + 1 }
-            : item
-        );
+  if (Number(product.stock) <= 0) {
+    alert("Sorry, this product is out of stock.");
+    return;
+  }
+
+  setCart((previousCart) => {
+
+    const existingProduct = previousCart.find(
+      (item) => item.id === product.id
+    );
+
+    if (existingProduct) {
+
+      if (existingProduct.quantity >= Number(product.stock)) {
+        alert("You cannot add more than the available stock.");
+        return previousCart;
       }
 
-      return [
-        ...previousCart,
-        { ...product, quantity: 1 }
-      ];
-    });
-  };
+      return previousCart.map((item) =>
+        item.id === product.id
+          ? { ...item, quantity: item.quantity + 1 }
+          : item
+      );
+    }
+
+    return [
+      ...previousCart,
+      { ...product, quantity: 1 }
+    ];
+  });
+};
 
   // CHANGE CART QUANTITY
   const updateQuantity = (id, amount) => {
@@ -393,6 +441,8 @@ const handleLogout = async () => {
       {/* NAVIGATION */}
       <Navbar
           cartCount={cartCount}
+          onHomeClick={handleHome}
+          onNavigate={handleNavigate}
           isLoggedIn={isLoggedIn}
           userEmail={userEmail}
           onLogout={handleLogout}
@@ -408,8 +458,8 @@ const handleLogout = async () => {
           }}
           onCartClick={() => {
             setShowCart((previous) => !previous);
-          }}
-        />
+          }} />
+        
        {/* CART DRAWER */}
                 <div className={`cart-dropdown ${showCart && !showCheckout ? "open" : "" }`}>
 

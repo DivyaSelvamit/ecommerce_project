@@ -145,6 +145,7 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+DEFAULT_FROM_EMAIL = "noreply@stylenest.example"
 # React frontend connection
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",

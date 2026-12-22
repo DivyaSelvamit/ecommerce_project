@@ -1,59 +1,101 @@
-from django.shortcuts import render
+# ==========================================
+# IMPORTS
+# ==========================================
 
-# Create your views here.
-
-from rest_framework import viewsets
-from rest_framework.permissions import AllowAny
-from rest_framework.generics import CreateAPIView
-from rest_framework.permissions import AllowAny
-from rest_framework.permissions import IsAuthenticated
-from .models import Feedback
-from .serializers import FeedbackSerializer
-
-from .models import Category, Product
-from .serializers import (
-    CategorySerializer,
-    ProductSerializer
-)
-from rest_framework.viewsets import ReadOnlyModelViewSet
-from .pagination import ProductPagination
 from django.contrib.auth import (
     get_user_model,
     authenticate,
     login,
-    logout
+    logout,
 )
 
 from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
+
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
-from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
+
+from django.views.decorators.csrf import (
+    csrf_protect,
+    ensure_csrf_cookie,
+)
+
 from django.utils.decorators import method_decorator
+
 from django.http import JsonResponse
-from django.contrib.auth.tokens import default_token_generator
+
 from django.utils.http import (
     urlsafe_base64_encode,
-    urlsafe_base64_decode
+    urlsafe_base64_decode,
 )
+
 from django.utils.encoding import force_bytes
+
 from django.core.mail import send_mail
 from django.conf import settings
 
+from rest_framework import viewsets, status
+
+from rest_framework.permissions import (
+    AllowAny,
+    IsAuthenticated,
+)
+
+from rest_framework.generics import CreateAPIView
+from rest_framework.views import APIView
+from rest_framework.response import Response
+
+from .models import Category, Product, Feedback
+
+from .serializers import (
+    CategorySerializer,
+    ProductSerializer,
+    FeedbackSerializer,
+)
+
+from .pagination import ProductPagination
+
+import stripe
+
+
+User = get_user_model()
+
+
+# ==========================================
+# CATEGORY
+# ==========================================
 
 class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
+
     queryset = Category.objects.all()
+
     serializer_class = CategorySerializer
+
     permission_classes = [AllowAny]
+
+
+# ==========================================
+# FEEDBACK
+# ==========================================
 
 class FeedbackView(CreateAPIView):
+
     queryset = Feedback.objects.all()
+
     serializer_class = FeedbackSerializer
+
     permission_classes = [AllowAny]
 
+
+# ==========================================
+# PRODUCTS
+# ==========================================
 
 class ProductViewSet(viewsets.ReadOnlyModelViewSet):
 
-    queryset = Product.objects.select_related("category").all()
+    queryset = Product.objects.select_related(
+        "category"
+    ).all()
 
     serializer_class = ProductSerializer
 
@@ -67,34 +109,45 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
             "category"
         ).all().order_by("id")
 
-        category = self.request.query_params.get("category")
-        search = self.request.query_params.get("search")
+        category = self.request.query_params.get(
+            "category"
+        )
+
+        search = self.request.query_params.get(
+            "search"
+        )
 
         if category and category.lower() != "all":
+
             queryset = queryset.filter(
                 category__name__iexact=category
             )
 
         if search:
+
             queryset = queryset.filter(
                 name__icontains=search
             )
 
         return queryset
-   
-import stripe
-from django.conf import settings
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
+
+
+# ==========================================
+# VERIFY STRIPE PAYMENT
+# ==========================================
 
 class VerifyPaymentView(APIView):
+
     permission_classes = [AllowAny]
 
     def get(self, request):
-        session_id = request.query_params.get("session_id")
+
+        session_id = request.query_params.get(
+            "session_id"
+        )
 
         if not session_id:
+
             return Response(
                 {"error": "Session ID required"},
                 status=400
@@ -103,35 +156,57 @@ class VerifyPaymentView(APIView):
         stripe.api_key = settings.STRIPE_SECRET_KEY
 
         try:
-            session = stripe.checkout.Session.retrieve(session_id)
+
+            session = stripe.checkout.Session.retrieve(
+                session_id
+            )
 
             return Response({
                 "payment_status": session.payment_status
             })
 
         except stripe.error.StripeError:
+
             return Response(
                 {"error": "Unable to verify payment"},
                 status=502
             )
 
+
+# ==========================================
+# STRIPE CHECKOUT
+# ==========================================
+
 class CheckoutView(APIView):
+
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        customer = request.data.get("customer", {})
-        items = request.data.get("items", [])
+
+        customer = request.data.get(
+            "customer", {}
+        )
+
+        items = request.data.get(
+            "items", []
+        )
 
         if not customer.get("email") or not items:
+
             return Response(
-                {"error": "Customer and cart details required"},
-                status=status.HTTP_400_BAD_REQUEST
+                {
+                    "error": "Customer and cart details required"
+                },
+                status=400
             )
 
         if not settings.STRIPE_SECRET_KEY:
+
             return Response(
-                {"error": "Payment gateway is not configured"},
-                status=status.HTTP_503_SERVICE_UNAVAILABLE
+                {
+                    "error": "Payment gateway is not configured"
+                },
+                status=503
             )
 
         stripe.api_key = settings.STRIPE_SECRET_KEY
@@ -139,81 +214,140 @@ class CheckoutView(APIView):
         line_items = []
 
         try:
+
             for item in items:
+
                 product = Product.objects.get(
                     id=item["product_id"]
                 )
 
-                quantity = int(item["quantity"])
+                quantity = int(
+                    item["quantity"]
+                )
 
                 if quantity < 1 or quantity > product.stock:
+
                     return Response(
-                        {"error": "Invalid product quantity"},
-                        status=status.HTTP_400_BAD_REQUEST
+                        {
+                            "error": "Invalid product quantity"
+                        },
+                        status=400
                     )
 
                 line_items.append({
+
                     "price_data": {
+
                         "currency": "usd",
+
                         "product_data": {
                             "name": product.name
                         },
-                        "unit_amount": int(product.price * 100)
+
+                        "unit_amount": int(
+                            product.price * 100
+                        )
+
                     },
+
                     "quantity": quantity
                 })
 
             session = stripe.checkout.Session.create(
+
                 mode="payment",
+
                 line_items=line_items,
+
                 customer_email=customer["email"],
+
                 billing_address_collection="required",
-                success_url="http://localhost:5173/payment-success?session_id={CHECKOUT_SESSION_ID}",
+
+                success_url=(
+                    "http://localhost:5173/"
+                    "payment-success?"
+                    "session_id={CHECKOUT_SESSION_ID}"
+                ),
+
                 cancel_url="http://localhost:5173/",
+
             )
 
-            return Response({"url": session.url})
+            return Response({
+                "url": session.url
+            })
 
-        except (Product.DoesNotExist, KeyError, ValueError):
+        except (
+            Product.DoesNotExist,
+            KeyError,
+            ValueError
+        ):
+
             return Response(
-                {"error": "Invalid product or cart details"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        except stripe.error.StripeError as e:
-            print("STRIPE ERROR TYPE:", type(e).__name__)
-            print("STRIPE ERROR:", str(e))
-
-            return Response(
-                {"error": "Payment service error"},
-                status=status.HTTP_502_BAD_GATEWAY
-            )
-    
-User = get_user_model()
-
-
-# CUSTOMER REGISTRATION
-@method_decorator(csrf_protect, name="dispatch")
-class RegisterView(APIView):
-    permission_classes = [AllowAny]
-    authentication_classes = []
-
-    def post(self, request):
-        email = str(request.data.get("email", "")).strip().lower()
-        password = request.data.get("password", "")
-
-        if not email or not password:
-            return Response(
-                {"error": "Email and password are required"},
+                {
+                    "error": "Invalid product or cart details"
+                },
                 status=400
             )
 
-        if User.objects.filter(email__iexact=email).exists():
+        except stripe.error.StripeError as error:
+
+            print(
+                "Stripe error:",
+                type(error).__name__
+            )
+
             return Response(
-                {"error": "Email already registered"},
+                {
+                    "error": "Payment service error"
+                },
+                status=502
+            )
+
+
+# ==========================================
+# CUSTOMER REGISTRATION
+# ==========================================
+
+@method_decorator(csrf_protect, name="dispatch")
+class RegisterView(APIView):
+
+    permission_classes = [AllowAny]
+
+    authentication_classes = []
+
+    def post(self, request):
+
+        email = str(
+            request.data.get("email", "")
+        ).strip().lower()
+
+        password = request.data.get(
+            "password", ""
+        )
+
+        if not email or not password:
+
+            return Response(
+                {
+                    "error": "Email and password are required"
+                },
+                status=400
+            )
+
+        if User.objects.filter(
+            email__iexact=email
+        ).exists():
+
+            return Response(
+                {
+                    "error": "Email already registered"
+                },
                 status=400
             )
 
         try:
+
             validate_password(password)
 
             User.objects.create_user(
@@ -223,39 +357,67 @@ class RegisterView(APIView):
             )
 
         except ValidationError as error:
+
             return Response(
-                {"error": error.messages},
+                {
+                    "error": error.messages
+                },
                 status=400
             )
 
         except (IntegrityError, ValueError):
+
             return Response(
-                {"error": "Unable to register this account"},
+                {
+                    "error": "Unable to register this account"
+                },
                 status=400
             )
 
         return Response(
-            {"message": "Registration successful"},
+            {
+                "message": "Registration successful"
+            },
             status=201
         )
 
 
+# ==========================================
 # CUSTOMER LOGIN
+# ==========================================
+
 @method_decorator(csrf_protect, name="dispatch")
 class LoginView(APIView):
+
     permission_classes = [AllowAny]
+
     authentication_classes = []
 
     def post(self, request):
-        email = str(request.data.get("email", "")).strip().lower()
-        password = request.data.get("password", "")
+
+        email = str(
+            request.data.get("email", "")
+        ).strip().lower()
+
+        password = request.data.get(
+            "password", ""
+        )
 
         try:
-            user_record = User.objects.get(email__iexact=email)
 
-        except (User.DoesNotExist, User.MultipleObjectsReturned):
+            user_record = User.objects.get(
+                email__iexact=email
+            )
+
+        except (
+            User.DoesNotExist,
+            User.MultipleObjectsReturned
+        ):
+
             return Response(
-                {"error": "Invalid login credentials"},
+                {
+                    "error": "Invalid login credentials"
+                },
                 status=400
             )
 
@@ -266,8 +428,11 @@ class LoginView(APIView):
         )
 
         if user is None:
+
             return Response(
-                {"error": "Invalid login credentials"},
+                {
+                    "error": "Invalid login credentials"
+                },
                 status=400
             )
 
@@ -279,12 +444,17 @@ class LoginView(APIView):
         })
 
 
+# ==========================================
 # CUSTOMER LOGOUT
+# ==========================================
+
 @method_decorator(csrf_protect, name="dispatch")
 class LogoutView(APIView):
+
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+
         logout(request)
 
         return Response({
@@ -292,12 +462,18 @@ class LogoutView(APIView):
         })
 
 
-# CHECK CURRENT LOGIN STATUS
+# ==========================================
+# CURRENT USER
+# ==========================================
+
 class CurrentUserView(APIView):
+
     permission_classes = [AllowAny]
 
     def get(self, request):
+
         if request.user.is_authenticated:
+
             return Response({
                 "isLoggedIn": True,
                 "email": request.user.email
@@ -308,21 +484,41 @@ class CurrentUserView(APIView):
         })
 
 
+# ==========================================
 # CSRF TOKEN
+# ==========================================
+
 @ensure_csrf_cookie
 def csrf_token_view(request):
+
     return JsonResponse({
         "message": "CSRF cookie set"
     })
+
+
+# ==========================================
+# FORGOT PASSWORD
+# ==========================================
+
 @method_decorator(csrf_protect, name="dispatch")
 class ForgotPasswordView(APIView):
+
     permission_classes = [AllowAny]
+
     authentication_classes = []
 
     def post(self, request):
+
         email = str(
             request.data.get("email", "")
         ).strip().lower()
+
+        if not email:
+
+            return Response(
+                {"error": "Email is required"},
+                status=400
+            )
 
         message = {
             "message": (
@@ -331,18 +527,13 @@ class ForgotPasswordView(APIView):
             )
         }
 
-        if not email:
-            return Response(
-                {"error": "Email is required"},
-                status=400
-            )
-
         users = User.objects.filter(
             email__iexact=email,
             is_active=True
         )
 
         for user in users:
+
             if not user.has_usable_password():
                 continue
 
@@ -350,52 +541,94 @@ class ForgotPasswordView(APIView):
                 force_bytes(user.pk)
             )
 
-            token = default_token_generator.make_token(user)
-
-            reset_url = (
-                f"http://localhost:5173/reset-password"
-                f"?uid={uid}&token={token}"
+            token = default_token_generator.make_token(
+                user
             )
 
+            reset_url = (
+                "http://localhost:5173/reset-password"
+                f"?uid={uid}&token={token}"
+            )
+            if settings.DEBUG:
+                print("\n========== CLEAN RESET LINK ==========")
+                print(reset_url)
+                print("======================================\n")
+
             send_mail(
+
                 subject="StyleNest Password Reset",
+
                 message=(
-                    "Click the link below to reset your password:\n\n"
+                    "Click the link below to reset "
+                    "your password:\n\n"
                     f"{reset_url}\n\n"
-                    "If you did not request this, ignore this email."
+                    "If you did not request this, "
+                    "ignore this email."
                 ),
+
                 from_email="noreply@stylenest.example",
+
                 recipient_list=[user.email],
+
+                fail_silently=False
             )
 
         return Response(message)
+
+
+# ==========================================
+# RESET PASSWORD
+# ==========================================
+
 @method_decorator(csrf_protect, name="dispatch")
 class ResetPasswordView(APIView):
+
     permission_classes = [AllowAny]
+
     authentication_classes = []
 
     def post(self, request):
-        uid = request.data.get("uid")
-        token = request.data.get("token")
-        print("UID received:", repr(uid))
-        print("Token received:", bool(token))
-        password = request.data.get("password")
-        confirm_password = request.data.get("confirm_password")
 
-        if not all([uid, token, password, confirm_password]):
+        uid = request.data.get("uid")
+
+        token = request.data.get("token")
+
+        password = request.data.get("password")
+
+        confirm_password = request.data.get(
+            "confirm_password"
+        )
+
+        # Check required fields
+
+        if not all([
+            uid,
+            token,
+            password,
+            confirm_password
+        ]):
+
             return Response(
                 {"error": "All fields are required"},
                 status=400
             )
 
+        # Check password matching
+
         if password != confirm_password:
+
             return Response(
                 {"error": "Passwords do not match"},
                 status=400
             )
 
+        # Decode UID and locate user
+
         try:
-            user_id = urlsafe_base64_decode(uid).decode()
+
+            user_id = urlsafe_base64_decode(
+                uid
+            ).decode()
 
             print("Decoded user ID:", repr(user_id))
 
@@ -404,7 +637,7 @@ class ResetPasswordView(APIView):
                 is_active=True
             )
 
-            print("User found:", user.pk)
+            print("Reset user found:", user.pk)
 
         except (
             ValueError,
@@ -414,31 +647,59 @@ class ResetPasswordView(APIView):
             User.DoesNotExist
         ) as error:
 
-            print("Password reset user lookup failed:", type(error).__name__)
+            print(
+                "Password reset lookup failed:",
+                type(error).__name__
+            )
 
             return Response(
-                {"error": "Invalid password reset link"},
+                {
+                    "error": "Invalid password reset link"
+                },
                 status=400
             )
 
-        # Verify the token before changing the password
-        if not default_token_generator.check_token(user, token):
+        # IMPORTANT: Validate reset token
+
+        if not default_token_generator.check_token(
+            user,
+            token
+        ):
+
+            print("Password reset token validation failed")
+
             return Response(
-                {"error": "Invalid or expired reset link"},
+                {
+                    "error": "Invalid or expired reset link"
+                },
                 status=400
             )
+
+        # Validate new password
 
         try:
-            validate_password(password, user=user)
+
+            validate_password(
+                password,
+                user=user
+            )
 
         except ValidationError as error:
+
             return Response(
-                {"error": error.messages},
+                {
+                    "error": error.messages
+                },
                 status=400
             )
 
+        # Save new password securely
+
         user.set_password(password)
-        user.save(update_fields=["password"])
+
+        user.save(
+            update_fields=["password"]
+        )
 
         return Response({
             "message": "Password reset successful"
