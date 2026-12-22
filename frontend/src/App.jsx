@@ -7,6 +7,10 @@ import ProductCard from "./components/ProductCard";
 import Wishlist from "./components/Wishlist";
 import PaymentSuccess from "./components/PaymentSuccess";
 import ProductDetails from "./components/ProductDetails";
+import Login from "./components/Login";
+import Register from "./components/Register";
+import ForgotPassword from "./components/ForgotPassword";
+import ResetPassword from "./components/ResetPassword";
 import API from "./services/api";
 
 import "./App.css";
@@ -17,6 +21,8 @@ function App() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showRegister, setShowRegister] = useState(false);
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
 
   // SEARCH AND CATEGORY
   const [searchInput, setSearchInput] = useState("");
@@ -62,6 +68,29 @@ useEffect(() => {
 
   // CHECKOUT
   const [showCheckout, setShowCheckout] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [userEmail, setUserEmail] = useState("");
+  useEffect(() => {
+  const checkAuthentication = async () => {
+    try {
+      const response = await API.get("current-user/");
+
+      setIsLoggedIn(response.data.isLoggedIn === true);
+
+      setUserEmail(
+        response.data.isLoggedIn
+          ? response.data.email
+          : ""
+      );
+
+    } catch (error) {
+      console.error("Authentication check failed:", error);
+      setIsLoggedIn(false);
+    }
+  };
+  checkAuthentication();
+  }, []);
   const [customer, setCustomer] = useState({
     name: "",
     email: "",
@@ -232,42 +261,64 @@ useEffect(() => {
   };
 
   // CHECKOUT AND STRIPE PAYMENT
-  const handleCheckout = async (e) => {
-    e.preventDefault();
+  // CHECK LOGIN BEFORE PAYMENT
+const checkLoginBeforePayment = (e) => {
+  e.preventDefault();
 
-    if (cart.length === 0) {
-      alert("Your cart is empty.");
-      return;
+  if (cart.length === 0) {
+    alert("Your cart is empty.");
+    return;
+  }
+
+  if (!isLoggedIn) {
+    setShowLogin(true);
+    return;
+  }
+
+  handleCheckout();
+};
+
+// CHECKOUT AND STRIPE PAYMENT
+const handleCheckout = async () => {
+  if (!isLoggedIn) {
+    setShowLogin(true);
+    return;
+  }
+
+  if (cart.length === 0) {
+    alert("Your cart is empty.");
+    return;
+  }
+
+  setCheckoutLoading(true);
+
+  try {
+    const response = await API.post("checkout/", {
+      customer: customer,
+      items: cart.map((item) => ({
+        product_id: item.id,
+        quantity: item.quantity
+      }))
+    });
+
+    if (response.data.url) {
+      window.location.href = response.data.url;
+    } else {
+      alert("Payment URL was not received.");
     }
 
-    setCheckoutLoading(true);
+  } catch (err) {
+    console.error("Checkout error:", err);
 
-    try {
-      const response = await API.post("checkout/", {
-        customer: customer,
-        items: cart.map((item) => ({
-          product_id: item.id,
-          quantity: item.quantity
-        }))
-      });
+    alert(
+      err.response?.data?.error ||
+      "Checkout failed. Please try again."
+    );
 
-      if (response.data.url) {
-        // Redirect to Stripe hosted checkout
-        window.location.href = response.data.url;
-      } else {
-        alert("Payment URL was not received.");
-      }
-
-    } catch (err) {
-      console.error("Checkout error:", err);
-      alert(
-        err.response?.data?.error ||
-        "Checkout failed. Please try again."
-      );
-    } finally {
-      setCheckoutLoading(false);
-    }
-  };
+  } finally {
+    setCheckoutLoading(false);
+  }
+};
 
   // FEEDBACK FORM
   const handleFeedbackChange = (e) => {
@@ -300,7 +351,12 @@ useEffect(() => {
   // PAYMENT SUCCESS PAGE
 const isPaymentSuccess =
   window.location.pathname === "/payment-success";
+const isResetPassword =
+  window.location.pathname === "/reset-password";
 
+if (isResetPassword) {
+  return <ResetPassword />;
+}
 if (isPaymentSuccess) {
   return (
     <PaymentSuccess
@@ -310,6 +366,26 @@ if (isPaymentSuccess) {
     />
   );
 }
+const handleLogout = async () => {
+  try {
+    await API.get("csrf/");
+
+    await API.post("logout/");
+
+    setIsLoggedIn(false);
+    setUserEmail("");
+
+    setShowLogin(false);
+    setShowRegister(false);
+
+    alert("Logged out successfully!");
+
+  } catch (error) {
+    console.error("Logout failed:", error);
+
+    alert("Unable to log out. Please try again.");
+  }
+};
 
     return (
     <div className="app">
@@ -317,6 +393,19 @@ if (isPaymentSuccess) {
       {/* NAVIGATION */}
       <Navbar
           cartCount={cartCount}
+          isLoggedIn={isLoggedIn}
+          userEmail={userEmail}
+          onLogout={handleLogout}
+          onLoginClick={() => {
+            setShowLogin(true);
+            setShowRegister(false);
+            setShowCart(false);
+
+            window.scrollTo({
+              top: 0,
+              behavior: "smooth"
+            });
+          }}
           onCartClick={() => {
             setShowCart((previous) => !previous);
           }}
@@ -416,7 +505,7 @@ if (isPaymentSuccess) {
 
                 </div>
       {/* HOME PAGE */}
-      {!showCheckout && (
+      {!showCheckout && !showLogin && !showRegister && !showForgotPassword && (
         <>
           <Hero />
 
@@ -516,11 +605,13 @@ if (isPaymentSuccess) {
           </section>
 
           {/* WISHLIST */}
-              <Wishlist
-                wishlist={wishlist}
-                onRemove={toggleWishlist}
-                onAddToCart={addToCart}
-              />
+              <section id="wishlist">
+                <Wishlist
+                  wishlist={wishlist}
+                  onRemove={toggleWishlist}
+                  onAddToCart={addToCart}
+                />
+              </section>
 
           {/* ABOUT */}
           <section className="about-section" id="about">
@@ -578,14 +669,14 @@ if (isPaymentSuccess) {
       )}
 
       {/* CHECKOUT PAGE */}
-      {showCheckout && (
+      {showCheckout && !showLogin && !showRegister && !showForgotPassword && (
         <section className="checkout-section">
 
           <h2>Checkout</h2>
 
           <h3>Delivery Details</h3>
 
-          <form onSubmit={handleCheckout}>
+          <form onSubmit={checkLoginBeforePayment}>
 
             <input
               type="text"
@@ -659,17 +750,90 @@ if (isPaymentSuccess) {
           </form>
 
           <div className="back-button-container">
-            <button
-              type="button"
-              className="back-shopping-btn"
-              onClick={() => setShowCheckout(false)}
-            >
-              Back to Shopping
-            </button>
-          </div>
+          <button
+            type="button"
+            className="back-shopping-btn"
+            onClick={() => {
+              setShowCheckout(false);
+
+              setTimeout(() => {
+                document.getElementById("categories")?.scrollIntoView({
+                  behavior: "smooth",
+                  block: "start",
+                });
+              }, 100);
+            }}
+          >
+            Back to Shopping
+          </button>
+        </div>
 
         </section>
       )}
+        {/* LOGIN PAGE */}
+          {showLogin && (
+            <Login
+              onLogin={async ({ email, password }) => {
+                try {
+                  await API.get("csrf/");
+
+                  const response = await API.post("login/", {
+                      email,
+                      password,
+                    });
+
+                    setIsLoggedIn(true);
+                    setUserEmail(response.data.email);
+                    setShowLogin(false);
+
+                  alert("Login successful!");
+
+                } catch (error) {
+                  console.error("Login failed:", error);
+
+                  alert(
+                    error.response?.data?.error ||
+                    "Login failed. Please check your credentials."
+                  );
+                }
+              }}
+              onCancel={() => {
+                setShowLogin(false);
+              }}
+              onRegister={() => {
+                setShowLogin(false);
+                setShowRegister(true);
+              }}
+              onForgotPassword={() => {
+                setShowLogin(false);
+                setShowForgotPassword(true);
+              }}
+            />
+          )}
+          {/* REGISTER PAGE */}
+            {showRegister && (
+              <Register
+                onSuccess={() => {
+                  setShowRegister(false);
+                  setShowLogin(true);
+                  alert("Registration successful! Please login.");
+                }}
+                onLogin={() => {
+                  setShowRegister(false);
+                  setShowLogin(true);
+                }}
+              />
+            )}
+            {/* FORGOT PASSWORD PAGE */}
+              {showForgotPassword && (
+                <ForgotPassword
+                  onBack={() => {
+                    setShowForgotPassword(false);
+                    setShowLogin(true);
+                  }}
+                />
+             )}
+      {/* LOGIN PAGE */}
       {selectedProduct && (
         <ProductDetails
           product={selectedProduct}

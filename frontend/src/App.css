@@ -40,7 +40,7 @@
 .nav-actions {
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 16px;
 }
 .icon-button{
   border:none;
@@ -1397,4 +1397,289 @@
   background: #aaa;
   cursor: not-allowed;
   transform: none;
+}
+/* =========================
+   LOGIN & REGISTER
+========================= */
+
+.auth-section {
+  min-height: 70vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 60px 20px;
+  background-color: #f8f8f8;
+}
+
+.auth-container {
+  background: white;
+  padding: 40px;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 450px;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+  text-align: center;
+}
+
+.auth-container h2 {
+  font-size: 28px;
+  color: #222;
+  margin-bottom: 12px;
+}
+
+.auth-subtitle {
+  font-size: 14px;
+  color: #666;
+  margin-bottom: 30px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  gap: 12px;
+}
+
+.auth-form label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+}
+
+.auth-form input {
+  width: 100%;
+  padding: 14px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 15px;
+  box-sizing: border-box;
+}
+
+.auth-form input:focus {
+  outline: none;
+  border-color: #b58b5b;
+}
+
+.auth-section .auth-btn {
+  width: 100%;
+  padding: 14px;
+  margin-top: 15px;
+  border: none;
+  border-radius: 6px;
+  background: #222;
+  color: white;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.auth-section .auth-btn:hover {
+  background: #b58b5b;
+}
+
+.auth-section .auth-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.auth-switch {
+  margin-top: 25px;
+  font-size: 14px;
+  color: #555;
+}
+
+.auth-section .auth-link {
+  background: none;
+  border: none;
+  color: #a97845;
+  font-size: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.auth-section .auth-back-btn {
+  margin-top: 25px;
+  padding: 10px 20px;
+  background: transparent;
+  border: 1px solid #222;
+  border-radius: 6px;
+  color: #222;
+  cursor: pointer;
+}
+
+.auth-section .auth-back-btn:hover {
+  background: #222;
+  color: white;
+}
+
+.auth-error {
+  color: #b42318;
+  font-size: 14px;
+}
+
+.auth-section button:focus-visible,
+.auth-form input:focus-visible {
+  outline: 2px solid #a97845;
+  outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+  .auth-container {
+    padding: 25px 20px;
+  }
+
+  .auth-container h2 {
+    font-size: 24px;
+  }
+}
+/* CUSTOMER ACCOUNT */
+
+.navbar-account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.customer-email,
+.guest-label {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.customer-email {
+  color: #333;
+}
+.guest-label {
+  color: #777;
+}
+.logout-btn {
+  padding: 9px 15px;
+  background-color: #222;
+  color: white;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.logout-btn:hover {
+  background-color: #a97845;
+}
+
+.guest-label {
+  font-size: 14px;
+  color: #666;
+}
+
+@media (max-width: 768px) {
+  .navbar-account {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+   .navbar-account {
+    flex-wrap: wrap;
+  }
+  .customer-email {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+.password-wrapper {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+
+.password-wrapper input {
+  width: 100%;
+  padding-right: 75px;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 10px;
+  background: transparent;
+  border: none;
+  color: #a97845;
+  cursor: pointer;
+  font-weight: 600;
+}
+/* PASSWORD SHOW/HIDE */
+
+.password-wrapper {
+  display: flex;
+  align-items: center;
+  position: relative;
+  width: 100%;
+}
+
+.password-wrapper input {
+  width: 100%;
+  padding-right: 75px;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 10px;
+  background: transparent;
+  border: none;
+  color: #a97845;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+/* NAVBAR LOGIN BUTTON */
+
+.login-nav-btn {
+  background-color: #222;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.3s ease;
+}
+
+.login-nav-btn:hover {
+  background-color: #a97845;
+}
+
+.login-nav-btn:focus-visible {
+  outline: 2px solid #a97845;
+  outline-offset: 3px;
+}
+/* FORGOT PASSWORD */
+
+.forgot-password-link {
+  background: transparent;
+  border: none;
+  color: #a97845;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: right;
+  padding: 5px 0;
+}
+
+.forgot-password-link:hover {
+  text-decoration: underline;
+}
+
+.forgot-password-link:focus-visible {
+  outline: 2px solid #a97845;
+  outline-offset: 3px;
+}
+
+.auth-message {
+  margin-top: 20px;
+  color: #237a42;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.auth-container a.auth-back-btn {
+  display: inline-block;
+  text-decoration: none;
 }
