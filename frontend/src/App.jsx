@@ -11,6 +11,7 @@ import Login from "./components/Login";
 import Register from "./components/Register";
 import ForgotPassword from "./components/ForgotPassword";
 import ResetPassword from "./components/ResetPassword";
+import MyOrders from "./components/MyOrders";
 import API from "./services/api";
 
 import "./App.css";
@@ -23,6 +24,7 @@ function App() {
   const [error, setError] = useState("");
   const [showRegister, setShowRegister] = useState(false);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [showMyOrders, setShowMyOrders] = useState(false);
 
   // SEARCH AND CATEGORY
   const [searchInput, setSearchInput] = useState("");
@@ -101,6 +103,15 @@ useEffect(() => {
 
   const [checkoutLoading, setCheckoutLoading] = useState(false);
 
+  const [notification, setNotification] = useState("");
+  const showNotification = (message) => {
+  setNotification(message);
+
+  setTimeout(() => {
+    setNotification("");
+  }, 3000);
+};
+
   // FEEDBACK
   const [feedback, setFeedback] = useState({
     name: "",
@@ -125,6 +136,34 @@ useEffect(() => {
 useEffect(() => {
   localStorage.setItem("wishlist", JSON.stringify(wishlist));
 }, [wishlist]);
+// REFRESH WISHLIST STOCK FROM DJANGO
+useEffect(() => {
+  const refreshWishlistStock = async () => {
+    try {
+      const savedWishlist = JSON.parse(
+        localStorage.getItem("wishlist") || "[]"
+      );
+
+      if (!Array.isArray(savedWishlist) || savedWishlist.length === 0) {
+        return;
+      }
+
+      const updatedWishlist = await Promise.all(
+        savedWishlist.map(async (item) => {
+          const response = await API.get(`products/${item.id}/`);
+          return response.data;
+        })
+      );
+
+      setWishlist(updatedWishlist);
+
+    } catch (error) {
+      console.error("Wishlist stock refresh failed:", error);
+    }
+  };
+
+  refreshWishlistStock();
+}, []);
 
   // LOAD PRODUCTS FROM DJANGO
   useEffect(() => {
@@ -179,6 +218,7 @@ useEffect(() => {
 };
 // RETURN TO HOME PAGE
 const handleHome = () => {
+  setShowMyOrders(false);
   setShowLogin(false);
   setShowRegister(false);
   setShowForgotPassword(false);
@@ -204,6 +244,7 @@ const handleHome = () => {
       setShowCheckout(false);
       setShowCart(false);
       setSelectedProduct(null);
+      setShowMyOrders(false);
 
   // Wait for React to display the homepage
       setTimeout(() => {
@@ -224,53 +265,84 @@ const handleHome = () => {
   }
 };
 
-  // ADD TO CART
-  const addToCart = (product) => {
+// ADD TO CART WITH STOCK VALIDATION
+const addToCart = async (product) => {
+  try {
+    // Fetch latest product information from Django
+    const response = await API.get(`products/${product.id}/`);
 
-  if (Number(product.stock) <= 0) {
-    alert("Sorry, this product is out of stock.");
-    return;
-  }
+    const latestProduct = response.data;
+    const availableStock = Number(latestProduct.stock);
 
-  setCart((previousCart) => {
-
-    const existingProduct = previousCart.find(
-      (item) => item.id === product.id
-    );
-
-    if (existingProduct) {
-
-      if (existingProduct.quantity >= Number(product.stock)) {
-        alert("You cannot add more than the available stock.");
-        return previousCart;
-      }
-
-      return previousCart.map((item) =>
-        item.id === product.id
-          ? { ...item, quantity: item.quantity + 1 }
-          : item
-      );
+    if (!Number.isFinite(availableStock) || availableStock <= 0) {
+      alert("Sorry, this product is out of stock.");
+      return;
     }
 
-    return [
-      ...previousCart,
-      { ...product, quantity: 1 }
-    ];
-  });
-};
+    setCart((previousCart) => {
+      const existingProduct = previousCart.find(
+        (item) => item.id === latestProduct.id
+      );
 
-  // CHANGE CART QUANTITY
-  const updateQuantity = (id, amount) => {
-    setCart((previousCart) =>
-      previousCart
-        .map((item) =>
-          item.id === id
-            ? { ...item, quantity: item.quantity + amount }
+      if (existingProduct) {
+        if (existingProduct.quantity >= availableStock) {
+          alert(
+            `Only ${availableStock} items are available in stock!`
+          );
+          return previousCart;
+        }
+
+        return previousCart.map((item) =>
+          item.id === latestProduct.id
+            ? {
+                ...latestProduct,
+                quantity: item.quantity + 1
+              }
             : item
-        )
-        .filter((item) => item.quantity > 0)
-    );
-  };
+        );
+      }
+
+      return [
+        ...previousCart,
+        {
+          ...latestProduct,
+          quantity: 1
+        }
+      ];
+    });
+
+  } catch (error) {
+    console.error("Unable to verify product stock:", error);
+    alert("Unable to check stock. Please try again.");
+  }
+};
+  // CHANGE CART QUANTITY WITH STOCK VALIDATION
+const updateQuantity = (id, amount) => {
+  setCart((previousCart) =>
+    previousCart
+      .map((item) => {
+        if (item.id !== id) {
+          return item;
+        }
+
+        const stock = Number(item.stock);
+        const newQuantity = item.quantity + amount;
+
+        // Prevent increasing beyond available stock
+        if (amount > 0 && newQuantity > stock) {
+          alert(`Only ${stock} items available in stock!`);
+          return item;
+        }
+
+        // Update quantity
+        return {
+          ...item,
+          quantity: newQuantity,
+        };
+      })
+      .filter((item) => item.quantity > 0)
+  );
+};
 
   // REMOVE CART ITEM
   const removeFromCart = (id) => {
@@ -370,11 +442,13 @@ const handleCheckout = async () => {
 
   // FEEDBACK FORM
   const handleFeedbackChange = (e) => {
-    setFeedback({
-      ...feedback,
-      [e.target.name]: e.target.value
-    });
-  };
+  setFeedback((previous) => ({
+    ...previous,
+    [e.target.name]: e.target.value
+  }));
+
+  setFeedbackMessage("");
+};
 
   const handleFeedbackSubmit = async (e) => {
     e.preventDefault();
@@ -421,12 +495,14 @@ const handleLogout = async () => {
     await API.post("logout/");
 
     setIsLoggedIn(false);
+    setShowMyOrders(false);
     setUserEmail("");
 
     setShowLogin(false);
     setShowRegister(false);
+    
 
-    alert("Logged out successfully!");
+    showNotification("You have been logged out successfully.");
 
   } catch (error) {
     console.error("Logout failed:", error);
@@ -437,6 +513,11 @@ const handleLogout = async () => {
 
     return (
     <div className="app">
+      {notification && (
+        <div className="toast-notification" role="status">
+          {notification}
+        </div>
+      )}
 
       {/* NAVIGATION */}
       <Navbar
@@ -458,6 +539,20 @@ const handleLogout = async () => {
           }}
           onCartClick={() => {
             setShowCart((previous) => !previous);
+          }}
+          onMyOrdersClick={() => {
+            setShowMyOrders(true);
+            setShowCheckout(false);
+            setShowCart(false);
+            setSelectedProduct(null);
+            setShowLogin(false);
+            setShowRegister(false);
+            setShowForgotPassword(false);
+
+            window.scrollTo({
+              top: 0,
+              behavior: "smooth"
+            });
           }} />
         
        {/* CART DRAWER */}
@@ -507,6 +602,12 @@ const handleLogout = async () => {
 
                               <button
                                 onClick={() => updateQuantity(item.id, 1)}
+                                disabled={item.quantity >= Number(item.stock)}
+                                title={
+                                  item.quantity >= Number(item.stock)
+                                    ? "Stock limit reached"
+                                    : "Increase quantity"
+                                }
                               >
                                 +
                               </button>
@@ -554,8 +655,17 @@ const handleLogout = async () => {
                   </button>
 
                 </div>
+                {/* MY ORDERS PAGE */}
+                {showMyOrders && (
+                  <MyOrders
+                    onBack={() => {
+                      setShowMyOrders(false);
+                      handleHome();
+                    }}
+                  />
+                )}
       {/* HOME PAGE */}
-      {!showCheckout && !showLogin && !showRegister && !showForgotPassword && (
+      {!showCheckout && !showLogin && !showRegister && !showForgotPassword && !showMyOrders && (
         <>
           <Hero />
 
@@ -712,7 +822,12 @@ const handleLogout = async () => {
             </form>
 
             {feedbackMessage && (
-              <p>{feedbackMessage}</p>
+              <p
+                className="feedback-success-message"
+                role="status"
+              >
+                {feedbackMessage}
+              </p>
             )}
           </section>
         </>
@@ -836,7 +951,7 @@ const handleLogout = async () => {
                     setUserEmail(response.data.email);
                     setShowLogin(false);
 
-                  alert("Login successful!");
+                  showNotification("Welcome back! Login successful.");
 
                 } catch (error) {
                   console.error("Login failed:", error);

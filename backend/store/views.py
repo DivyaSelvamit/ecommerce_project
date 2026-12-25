@@ -18,6 +18,7 @@ from django.db import IntegrityError
 from django.views.decorators.csrf import (
     csrf_protect,
     ensure_csrf_cookie,
+    csrf_exempt,
 )
 
 from django.utils.decorators import method_decorator
@@ -44,14 +45,17 @@ from rest_framework.permissions import (
 from rest_framework.generics import CreateAPIView
 from rest_framework.views import APIView
 from rest_framework.response import Response
-
-from .models import Category, Product, Feedback
+from .models import (Category, Product, Feedback, Order, OrderItem,)
+from django.db import transaction
+from django.db.models import F
+from decimal import Decimal
 
 from .serializers import (
     CategorySerializer,
     ProductSerializer,
     FeedbackSerializer,
-)
+    OrderSerializer,
+    )
 
 from .pagination import ProductPagination
 
@@ -158,7 +162,7 @@ class VerifyPaymentView(APIView):
         try:
 
             session = stripe.checkout.Session.retrieve(
-                session_id
+            session_id
             )
 
             return Response({
@@ -183,94 +187,104 @@ class CheckoutView(APIView):
 
     def post(self, request):
 
-        customer = request.data.get(
-            "customer", {}
-        )
-
-        items = request.data.get(
-            "items", []
-        )
+        customer = request.data.get("customer", {})
+        items = request.data.get("items", [])
 
         if not customer.get("email") or not items:
-
             return Response(
-                {
-                    "error": "Customer and cart details required"
-                },
+                {"error": "Customer and cart details required"},
                 status=400
             )
 
         if not settings.STRIPE_SECRET_KEY:
-
             return Response(
-                {
-                    "error": "Payment gateway is not configured"
-                },
+                {"error": "Payment gateway is not configured"},
                 status=503
             )
 
         stripe.api_key = settings.STRIPE_SECRET_KEY
 
         line_items = []
+        order_items = []
+        total_amount = Decimal("0.00")
 
         try:
-
             for item in items:
 
                 product = Product.objects.get(
                     id=item["product_id"]
                 )
 
-                quantity = int(
-                    item["quantity"]
-                )
+                quantity = int(item["quantity"])
 
                 if quantity < 1 or quantity > product.stock:
-
                     return Response(
                         {
-                            "error": "Invalid product quantity"
+                            "error": (
+                                f"Only {product.stock} units "
+                                f"of {product.name} available"
+                            )
                         },
                         status=400
                     )
 
+                total_amount += product.price * quantity
+
+                order_items.append({
+                    "product": product,
+                    "quantity": quantity,
+                    "price": product.price
+                })
+
                 line_items.append({
-
                     "price_data": {
-
                         "currency": "usd",
-
                         "product_data": {
                             "name": product.name
                         },
-
                         "unit_amount": int(
                             product.price * 100
                         )
-
                     },
-
                     "quantity": quantity
                 })
 
+            # Save the pending order
+            order = Order.objects.create(
+                customer=request.user,
+                email=customer["email"],
+                total_amount=total_amount,
+                payment_status="pending"
+            )
+
+            # Save purchased products
+            for item in order_items:
+                OrderItem.objects.create(
+                    order=order,
+                    product=item["product"],
+                    quantity=item["quantity"],
+                    price=item["price"]
+                )
+
+            # Create Stripe Checkout Session
             session = stripe.checkout.Session.create(
-
                 mode="payment",
-
                 line_items=line_items,
-
                 customer_email=customer["email"],
-
                 billing_address_collection="required",
-
+                client_reference_id=str(order.id),
                 success_url=(
                     "http://localhost:5173/"
                     "payment-success?"
                     "session_id={CHECKOUT_SESSION_ID}"
                 ),
-
                 cancel_url="http://localhost:5173/",
+            )
 
+            # Save Stripe session ID
+            order.stripe_session_id = session.id
+            order.save(
+                update_fields=["stripe_session_id"]
             )
 
             return Response({
@@ -280,27 +294,17 @@ class CheckoutView(APIView):
         except (
             Product.DoesNotExist,
             KeyError,
-            ValueError
+            ValueError,
+            TypeError
         ):
-
             return Response(
-                {
-                    "error": "Invalid product or cart details"
-                },
+                {"error": "Invalid product or cart details"},
                 status=400
             )
 
-        except stripe.error.StripeError as error:
-
-            print(
-                "Stripe error:",
-                type(error).__name__
-            )
-
+        except stripe.error.StripeError:
             return Response(
-                {
-                    "error": "Payment service error"
-                },
+                {"error": "Payment service error"},
                 status=502
             )
 
@@ -704,3 +708,138 @@ class ResetPasswordView(APIView):
         return Response({
             "message": "Password reset successful"
         })
+# ==========================================
+# STRIPE WEBHOOK
+# ==========================================
+
+@method_decorator(csrf_exempt, name="dispatch")
+class StripeWebhookView(APIView):
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+
+        payload = request.body
+
+        signature = request.META.get(
+            "HTTP_STRIPE_SIGNATURE"
+        )
+
+        if not signature:
+            return Response(
+                {"error": "Missing Stripe signature"},
+                status=400
+            )
+
+        try:
+            event = stripe.Webhook.construct_event(
+                payload,
+                signature,
+                settings.STRIPE_WEBHOOK_SECRET
+            )
+
+        except (ValueError, stripe.error.SignatureVerificationError):
+            return Response(
+                {"error": "Invalid webhook signature"},
+                status=400
+            )
+
+        if event["type"] == "checkout.session.completed":
+
+            session = event["data"]["object"].to_dict()
+
+            if session.get("payment_status") != "paid":
+                return Response(
+                    {"message": "Payment not completed"}
+                )
+
+            session_id = session["id"]
+            print("Webhook received for session:", session_id[:12])
+
+            try:
+                with transaction.atomic():
+
+                    try:
+                        order = Order.objects.select_for_update().get(
+                            stripe_session_id=session_id
+                        )
+
+                    except Order.DoesNotExist:
+                        print("Order not found for webhook session")
+                        print(
+                            "Webhook order lookup failed for session:",
+                            session_id[:12]
+                        )
+
+                        return Response(
+                            {"error": "Order not found"},
+                            status=404
+                        )
+
+                    if order.stock_updated:
+                        return Response(
+                            {"message": "Order already processed"},
+                            status=200
+                        )
+
+                    order_items = OrderItem.objects.filter(
+                        order=order
+                    )
+
+                    for item in order_items:
+
+                        updated = Product.objects.filter(
+                            id=item.product_id,
+                            stock__gte=item.quantity
+                        ).update(
+                            stock=F("stock") - item.quantity
+                        )
+
+                        if updated == 0:
+                            raise ValueError(
+                                f"Insufficient stock for product {item.product_id}"
+                            )
+
+                    order.payment_status = "paid"
+                    order.stock_updated = True
+
+                    order.save(
+                        update_fields=[
+                            "payment_status",
+                            "stock_updated"
+                        ]
+                    )
+
+            except ValueError:
+                return Response(
+                    {"error": "Insufficient stock"},
+                    status=409
+                )
+
+        return Response(
+            {"message": "Webhook received"},
+            status=200
+        )
+# ==========================================
+# MY ORDERS
+# ==========================================
+
+class MyOrdersView(APIView):
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+
+        orders = Order.objects.filter(
+            customer=request.user
+        ).prefetch_related(
+            "items__product"
+        ).order_by("-created_at")
+
+        serializer = OrderSerializer(
+            orders,
+            many=True
+        )
+
+        return Response(serializer.data)

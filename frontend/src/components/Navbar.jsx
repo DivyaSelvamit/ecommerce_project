@@ -6,7 +6,8 @@ function Navbar({
   isLoggedIn,
   userEmail,
   onLogout,
-  onLoginClick
+  onLoginClick,
+  onMyOrdersClick
 }) {
   return (
     <header className="navbar">
@@ -84,6 +85,14 @@ function Navbar({
               <span className="customer-email">
                 Welcome, {userEmail}
               </span>
+             {/* MY ORDERS */}
+              <button
+                type="button"
+                className="my-orders-nav-btn"
+                onClick={onMyOrdersClick}
+              >
+                My Orders
+              </button>
 
               <button
                 type="button"

@@ -71,7 +71,7 @@
       rgba(0, 0, 0, 0.58),
       rgba(0, 0, 0, 0.05)
     ),
-    url("https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1600")
+    url("/products/hero-image.jpg")
     center/cover no-repeat;
 
   display: flex;
@@ -1702,4 +1702,249 @@
 .wishlist-section .wishlist-card button.product-add-btn:disabled:hover {
   background-color: #aaa !important;
   color: #ffffff !important;
+}
+.quantity-controls button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  background-color: #e5e5e5;
+  color: #888;
+} 
+.my-orders-section {
+  max-width: 1100px;
+  margin: 50px auto;
+  padding: 30px;
+  min-height: 60vh;
+}
+
+.orders-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 30px;
+}
+
+.orders-header h2 {
+  font-size: 32px;
+}
+
+.orders-header button {
+  background: #222;
+  color: white;
+  border: none;
+  padding: 12px 20px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.orders-list {
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
+}
+
+.order-card {
+  border: 1px solid #ddd;
+  padding: 25px;
+  border-radius: 12px;
+  background: white;
+}
+
+.order-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.order-status {
+  padding: 6px 14px;
+  border-radius: 20px;
+  text-transform: capitalize;
+  background: #eee;
+}
+
+.order-status.paid {
+  background: #d4edda;
+  color: #155724;
+}
+
+.order-status.pending {
+  background: #fff3cd;
+  color: #856404;
+}
+
+.order-product {
+  display: flex;
+  gap: 20px;
+  padding: 15px 0;
+  border-bottom: 1px solid #eee;
+}
+
+.order-product img {
+  width: 90px;
+  height: 100px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.order-product h4 {
+  margin-bottom: 8px;
+}
+
+.order-total {
+  text-align: right;
+  margin-top: 20px;
+}
+
+.orders-message {
+  text-align: center;
+  padding: 50px;
+  font-size: 18px;
+}
+.my-orders-nav-btn {
+  background: transparent;
+  border: 1px solid #222;
+  color: #222;
+  padding: 10px 16px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.my-orders-nav-btn:hover {
+  background: #222;
+  color: white;
+}
+/* =====================================
+   FEEDBACK FORM STYLING
+===================================== */
+
+.feedback-section {
+  max-width: 820px;
+  margin: 60px auto;
+  padding: 40px;
+  background-color: #f7f3ee;
+  border-radius: 12px;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.feedback-section h2 {
+  font-size: 32px;
+  color: #222;
+  margin-bottom: 12px;
+}
+
+.feedback-section > p {
+  color: #777;
+  margin-bottom: 25px;
+}
+
+.feedback-section form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.feedback-section input,
+.feedback-section textarea {
+  width: 100%;
+  padding: 16px;
+  border: 1px solid #ddd;
+  border-radius: 7px;
+  font-size: 16px;
+  font-family: inherit;
+  box-sizing: border-box;
+  background-color: white;
+}
+
+.feedback-section textarea {
+  min-height: 150px;
+  resize: vertical;
+}
+
+.feedback-section input:focus,
+.feedback-section textarea:focus {
+  outline: none;
+  border-color: #a67c52;
+  box-shadow: 0 0 0 3px rgba(166, 124, 82, 0.12);
+}
+
+.feedback-section button {
+  width: 100%;
+  padding: 16px;
+  background-color: #222;
+  color: white;
+  border: none;
+  border-radius: 7px;
+  font-size: 17px;
+  cursor: pointer;
+  transition: background-color 0.3s ease;
+}
+
+.feedback-section button:hover {
+  background-color: #a67c52;
+}
+
+/* SUCCESS MESSAGE */
+
+.feedback-section .feedback-success-message {
+  margin: 20px 0 0;
+  padding: 14px;
+  background-color: #e8f5e9;
+  color: #256029;
+  border-radius: 7px;
+  font-weight: 500;
+}
+
+/* MOBILE RESPONSIVENESS */
+
+@media (max-width: 600px) {
+  .feedback-section {
+    margin: 30px 15px;
+    padding: 25px 20px;
+  }
+
+  .feedback-section h2 {
+    font-size: 26px;
+  }
+}
+/* TOAST NOTIFICATION */
+
+.toast-notification {
+  position: fixed;
+  top: 90px;
+  right: 25px;
+  background-color: #222;
+  color: white;
+  padding: 15px 24px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 500;
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.15);
+  z-index: 9999;
+  animation: toastSlideIn 0.3s ease;
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .toast-notification {
+    left: 15px;
+    right: 15px;
+    top: 75px;
+    text-align: center;
+  }
 }
