@@ -705,7 +705,11 @@ const handleLogout = async () => {
             </form>
 
             {/* LOADING */}
-            {loading && <p>Loading products...</p>}
+            {loading && (
+              <p className="products-loading">
+                Loading products...
+              </p>
+            )}
 
             {/* ERROR */}
             {error && <p className="error-message">{error}</p>}
