@@ -63,6 +63,44 @@ const [cart, setCart] = useState(() => {
 });
 
 const [showCart, setShowCart] = useState(false);
+// REFRESH CART STOCK FROM DJANGO
+const refreshCartStock = async () => {
+  if (cart.length === 0) {
+    return [];
+  }
+
+  try {
+    const updatedCart = await Promise.all(
+      cart.map(async (item) => {
+        try {
+          const response = await API.get(`products/${item.id}/`);
+
+          return {
+            ...response.data,
+            quantity: item.quantity,
+          };
+        } catch (error) {
+          console.error(
+            `Unable to refresh product ${item.id}:`,
+            error
+          );
+
+          return {
+            ...item,
+            stock: 0,
+          };
+        }
+      })
+    );
+
+    setCart(updatedCart);
+
+    return updatedCart;
+  } catch (error) {
+    console.error("Cart stock refresh failed:", error);
+    return null;
+  }
+};
 // SAVE CART TO LOCAL STORAGE
 useEffect(() => {
   localStorage.setItem("cart", JSON.stringify(cart));
@@ -70,6 +108,7 @@ useEffect(() => {
 
   // CHECKOUT
   const [showCheckout, setShowCheckout] = useState(false);
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [userEmail, setUserEmail] = useState("");
@@ -101,15 +140,17 @@ useEffect(() => {
     zipcode: ""
   });
 
-  const [checkoutLoading, setCheckoutLoading] = useState(false);
+const [notification, setNotification] = useState(null);
 
-  const [notification, setNotification] = useState("");
-  const showNotification = (message) => {
-  setNotification(message);
+const showNotification = (message, type = "success") => {
+  setNotification({
+    message: message,
+    type: type,
+  });
 
   setTimeout(() => {
-    setNotification("");
-  }, 3000);
+    setNotification(null);
+  }, 4000);
 };
 
   // FEEDBACK
@@ -275,7 +316,10 @@ const addToCart = async (product) => {
     const availableStock = Number(latestProduct.stock);
 
     if (!Number.isFinite(availableStock) || availableStock <= 0) {
-      alert("Sorry, this product is out of stock.");
+      showNotification(
+        "Sorry, this product is out of stock.",
+        "error"
+      );
       return;
     }
 
@@ -286,8 +330,9 @@ const addToCart = async (product) => {
 
       if (existingProduct) {
         if (existingProduct.quantity >= availableStock) {
-          alert(
-            `Only ${availableStock} items are available in stock!`
+          showNotification(
+            `Only ${availableStock} items are available in stock!`,
+            "error"
           );
           return previousCart;
         }
@@ -313,7 +358,10 @@ const addToCart = async (product) => {
 
   } catch (error) {
     console.error("Unable to verify product stock:", error);
-    alert("Unable to check stock. Please try again.");
+    showNotification(
+      "Unable to check stock. Please try again.",
+      "error"
+    );
   }
 };
   // CHANGE CART QUANTITY WITH STOCK VALIDATION
@@ -330,7 +378,10 @@ const updateQuantity = (id, amount) => {
 
         // Prevent increasing beyond available stock
         if (amount > 0 && newQuantity > stock) {
-          alert(`Only ${stock} items available in stock!`);
+          showNotification(
+            `Only ${stock} items available in stock!`,
+            "error"
+          );
           return item;
         }
 
@@ -350,7 +401,16 @@ const updateQuantity = (id, amount) => {
       previousCart.filter((item) => item.id !== id)
     );
   };
+  // CHECK IF CART HAS STOCK ISSUES
+const hasStockIssues = cart.some((item) => {
+  const stock = Number(item.stock);
 
+  return (
+    !Number.isFinite(stock) ||
+    stock <= 0 ||
+    item.quantity > stock
+  );
+});
   // CART TOTAL
   const cartCount = cart.reduce(
     (total, item) => total + item.quantity,
@@ -382,11 +442,36 @@ const updateQuantity = (id, amount) => {
 
   // CHECKOUT AND STRIPE PAYMENT
   // CHECK LOGIN BEFORE PAYMENT
-const checkLoginBeforePayment = (e) => {
+const checkLoginBeforePayment = async (e) => {
   e.preventDefault();
 
   if (cart.length === 0) {
-    alert("Your cart is empty.");
+    showNotification("Your cart is empty.", "error");
+    return;
+  }
+
+  const updatedCart = await refreshCartStock();
+
+  if (!updatedCart) {
+    showNotification(
+      "Unable to verify stock. Please try again.",
+      "error"
+    );
+    return;
+  }
+
+  const unavailableProduct = updatedCart.find(
+    (item) =>
+      !Number.isFinite(Number(item.stock)) ||
+      Number(item.stock) <= 0 ||
+      item.quantity > Number(item.stock)
+  );
+
+  if (unavailableProduct) {
+    showNotification(
+      `${unavailableProduct.name} has insufficient stock. Please update your cart.`,
+      "error"
+    );
     return;
   }
 
@@ -406,7 +491,7 @@ const handleCheckout = async () => {
   }
 
   if (cart.length === 0) {
-    alert("Your cart is empty.");
+    showNotification("Your cart is empty.", "error");
     return;
   }
 
@@ -424,15 +509,19 @@ const handleCheckout = async () => {
     if (response.data.url) {
       window.location.href = response.data.url;
     } else {
-      alert("Payment URL was not received.");
+      showNotification(
+        "Payment URL was not received.",
+        "error"
+      );
     }
 
   } catch (err) {
     console.error("Checkout error:", err);
 
-    alert(
+    showNotification(
       err.response?.data?.error ||
-      "Checkout failed. Please try again."
+      "Checkout failed. Please try again.",
+      "error"
     );
 
   } finally {
@@ -507,17 +596,23 @@ const handleLogout = async () => {
   } catch (error) {
     console.error("Logout failed:", error);
 
-    alert("Unable to log out. Please try again.");
+    showNotification(
+      "Unable to log out. Please try again.",
+      "error"
+    );
   }
 };
 
     return (
     <div className="app">
-      {notification && (
-        <div className="toast-notification" role="status">
-          {notification}
-        </div>
-      )}
+     {notification && (
+      <div
+        className={`toast-notification ${notification.type}`}
+        role={notification.type === "error" ? "alert" : "status"}
+      >
+        {notification.message}
+      </div>
+    )}
 
       {/* NAVIGATION */}
       <Navbar
@@ -537,7 +632,11 @@ const handleLogout = async () => {
               behavior: "smooth"
             });
           }}
-          onCartClick={() => {
+          onCartClick={async () => {
+            if (!showCart) {
+              await refreshCartStock();
+            }
+
             setShowCart((previous) => !previous);
           }}
           onMyOrdersClick={() => {
@@ -589,7 +688,19 @@ const handleLogout = async () => {
                             <h4>{item.name}</h4>
 
                             <p>${Number(item.price).toFixed(2)}</p>
+                            {Number(item.stock) <= 0 && (
+                              <p className="cart-out-of-stock">
+                                Out of Stock
+                              </p>
+                            )}
 
+                            {Number(item.stock) > 0 &&
+                              item.quantity > Number(item.stock) && (
+                                <p className="cart-out-of-stock">
+                                  Only {item.stock} available.
+                                  Please reduce the quantity.
+                                </p>
+                              )}
                             <div className="quantity-controls">
 
                               <button
@@ -632,18 +743,22 @@ const handleLogout = async () => {
                       </h3>
 
                       <button
-                        className="checkout-btn"
-                        onClick={() => {
-                          setShowCheckout(true);
-                          setShowCart(false);
-                        window.scrollTo({
-                            top: 0,
-                            behavior: "smooth"
-                          });
-                        }}
-                      >
-                        Proceed to Checkout
-                      </button>
+                          className="checkout-btn"
+                          disabled={hasStockIssues}
+                          onClick={() => {
+                            setShowCheckout(true);
+                            setShowCart(false);
+
+                            window.scrollTo({
+                              top: 0,
+                              behavior: "smooth"
+                            });
+                          }}
+                        >
+                          {hasStockIssues
+                            ? "Please Update Cart"
+                            : "Proceed to Checkout"}
+                        </button>
                     </>
                   )}
 
@@ -774,6 +889,7 @@ const handleLogout = async () => {
                   wishlist={wishlist}
                   onRemove={toggleWishlist}
                   onAddToCart={addToCart}
+                  onProductClick={setSelectedProduct}
                 />
               </section>
 
@@ -893,6 +1009,16 @@ const handleLogout = async () => {
             />
 
             <h3>Order Summary</h3>
+            {cart.some(
+              (item) =>
+                Number(item.stock) <= 0 ||
+                item.quantity > Number(item.stock)
+            ) && (
+              <p className="cart-out-of-stock">
+                Some products in your cart are unavailable.
+                Please update your cart before payment.
+              </p>
+            )}
 
             {cart.map((item) => (
               <p key={item.id}>
@@ -960,9 +1086,10 @@ const handleLogout = async () => {
                 } catch (error) {
                   console.error("Login failed:", error);
 
-                  alert(
+                  showNotification(
                     error.response?.data?.error ||
-                    "Login failed. Please check your credentials."
+                      "Login failed. Please check your credentials.",
+                    "error"
                   );
                 }
               }}
@@ -985,7 +1112,7 @@ const handleLogout = async () => {
                 onSuccess={() => {
                   setShowRegister(false);
                   setShowLogin(true);
-                  alert("Registration successful! Please login.");
+                  showNotification("Registration successful! Please login.");
                 }}
                 onLogin={() => {
                   setShowRegister(false);

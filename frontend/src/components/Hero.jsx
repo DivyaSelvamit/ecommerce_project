@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 const slides = [
   {
     image: "/products/hero-image.jpg",
-    subtitle: "NEW COLLECTION 2026",
+    subtitle: "NEW COLLECTION",
     title: "Discover Your Own Style",
     description:
       "Explore the latest fashion trends. Find your perfect style with StyleNest."

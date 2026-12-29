@@ -1,6 +1,6 @@
 
 
-function Wishlist({ wishlist, onRemove, onAddToCart }) {
+function Wishlist({ wishlist, onRemove, onAddToCart, onProductClick }) {
   return (
     <section className="wishlist-section" id="wishlist">
 
@@ -15,16 +15,28 @@ function Wishlist({ wishlist, onRemove, onAddToCart }) {
             <div className="wishlist-card" key={product.id}>
 
               {/* CLICKABLE PRODUCT IMAGE */}
-              <a href={`#product-${product.id}`}>
-                <img
-                  src={product.image}
-                  alt={product.name}
-                  className="wishlist-image"
-                />
-              </a>
+                <button
+                  type="button"
+                  className="wishlist-image-button"
+                  onClick={() => onProductClick(product)}
+                >
+                  <img
+                    src={product.image}
+                    alt={product.name}
+                    className="wishlist-image"
+                  />
+                </button>
 
               {/* PRODUCT NAME */}
-              <h3>{product.name}</h3>
+              <h3>
+                <button
+                  type="button"
+                  className="wishlist-name-button"
+                  onClick={() => onProductClick(product)}
+                >
+                  {product.name}
+                </button>
+              </h3>
 
               {/* PRODUCT PRICE */}
               <p>
