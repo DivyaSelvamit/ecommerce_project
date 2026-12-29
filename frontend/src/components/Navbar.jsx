@@ -14,7 +14,7 @@ function Navbar({
 
       {/* LOGO */}
       <div className="logo">
-        Style<span>Nest.</span>
+        Style<span>Nest</span>
       </div>
 
       {/* NAVIGATION LINKS */}
@@ -31,10 +31,10 @@ function Navbar({
           </a>
 
           <a
-            href="#categories"
+            href="#shop"
             onClick={(e) => {
               e.preventDefault();
-              onNavigate("categories");
+              onNavigate("shop");
             }}
           >
             Shop
@@ -70,6 +70,7 @@ function Navbar({
           href="#wishlist"
           className="icon-button"
           aria-label="Wishlist"
+          title="Wishlist"
           onClick={(e) => {
             e.preventDefault();
             onNavigate("wishlist");

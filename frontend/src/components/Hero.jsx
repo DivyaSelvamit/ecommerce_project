@@ -6,25 +6,28 @@ const slides = [
     subtitle: "NEW COLLECTION",
     title: "Discover Your Own Style",
     description:
-      "Explore the latest fashion trends. Find your perfect style with StyleNest."
+      "Explore the latest fashion trends. Find your perfect style with StyleNest.",
+    category: "All"
   },
   {
     image: "/products/hero-image02.jpg",
     subtitle: "WOMEN'S COLLECTION",
     title: "Elegance in Every Look",
     description:
-      "Discover beautiful outfits designed to complement your everyday style."
+      "Discover beautiful outfits designed to complement your everyday style.",
+    category: "Women"
   },
   {
     image: "/products/hero-image03.jpg",
     subtitle: "MEN'S COLLECTION",
     title: "Redefine Your Style",
     description:
-      "Explore modern essentials and timeless fashion for every occasion."
+      "Explore modern essentials and timeless fashion for every occasion.",
+    category: "Men"
   }
 ];
 
-function Hero() {
+function Hero({ onShopClick }) {
   const [currentSlide, setCurrentSlide] = useState(0);
 
   useEffect(() => {
@@ -83,12 +86,9 @@ function Hero() {
         </p>
 
         <button
+          type="button"
           className="hero-shop-btn"
-          onClick={() => {
-            document.getElementById("categories")?.scrollIntoView({
-              behavior: "smooth"
-            });
-          }}
+          onClick={() => onShopClick(slides[currentSlide].category)}
         >
           Shop Now →
         </button>

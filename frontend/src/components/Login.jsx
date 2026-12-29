@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-function Login({ onLogin, onCancel, onRegister, onForgotPassword }) {
+function Login({ onLogin, onCancel, onRegister, onForgotPassword, isCheckoutLogin = false }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -80,7 +80,9 @@ function Login({ onLogin, onCancel, onRegister, onForgotPassword }) {
           className="auth-back-btn"
           onClick={onCancel}
         >
-          ← Back to Checkout
+          {isCheckoutLogin
+            ? "← Back to Checkout"
+            : "← Continue Shopping"}
         </button>
 
       </div>

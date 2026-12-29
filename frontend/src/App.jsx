@@ -30,6 +30,7 @@ function App() {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
+  const [shopView, setShopView] = useState("shop");
   const searchRef = useRef(null);
 
   // LIVE SEARCH
@@ -266,7 +267,7 @@ const handleHome = () => {
   setShowCheckout(false);
   setShowCart(false);
   setSelectedProduct(null);
-
+  setShopView("shop");
   setCategory("All");
   setSearch("");
   setSearchInput("");
@@ -278,32 +279,53 @@ const handleHome = () => {
   });
 };
 {/*NAVIGATE TO HOME PAGE SECTIONS*/}
-    const handleNavigate = (sectionId) => {
-      setShowLogin(false);
-      setShowRegister(false);
-      setShowForgotPassword(false);
-      setShowCheckout(false);
-      setShowCart(false);
-      setSelectedProduct(null);
-      setShowMyOrders(false);
+const handleNavigate = (sectionId) => {
+  setShowLogin(false);
+  setShowRegister(false);
+  setShowForgotPassword(false);
+  setShowCheckout(false);
+  setShowCart(false);
+  setSelectedProduct(null);
+  setShowMyOrders(false);
 
-  // Wait for React to display the homepage
-      setTimeout(() => {
-         document.getElementById(sectionId)?.scrollIntoView({
-          behavior: "smooth",
-          block: "start",
-           });
-           }, 100);
-           };
+  if (sectionId === "shop") {
+    setShopView("shop");
+    setCategory("All");
+    setSearch("");
+    setSearchInput("");
+    setCurrentPage(1);
+  }
+
+  if (sectionId === "categories") {
+    setShopView("categories");
+  }
+
+  setTimeout(() => {
+    const targetId =
+      sectionId === "categories" ? "shop" : sectionId;
+
+    document.getElementById(targetId)?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  }, 100);
+};
   // CATEGORY FILTER
-  const handleCategory = (selectedCategory) => {
+const handleCategory = (selectedCategory) => {
   setCategory(selectedCategory);
   setCurrentPage(1);
 
-  if (selectedCategory === "All") {
-    setSearch("");
-    setSearchInput("");
-  }
+  setSearch("");
+  setSearchInput("");
+
+  setShopView("shop");
+
+  setTimeout(() => {
+    document.getElementById("shop")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  }, 100);
 };
 
 // ADD TO CART WITH STOCK VALIDATION
@@ -315,6 +337,7 @@ const addToCart = async (product) => {
     const latestProduct = response.data;
     const availableStock = Number(latestProduct.stock);
 
+    // Check whether product is out of stock
     if (!Number.isFinite(availableStock) || availableStock <= 0) {
       showNotification(
         "Sorry, this product is out of stock.",
@@ -323,20 +346,31 @@ const addToCart = async (product) => {
       return;
     }
 
+    // Check existing cart quantity
+    const existingProduct = cart.find(
+      (item) => item.id === latestProduct.id
+    );
+
+    const currentQuantity = existingProduct
+      ? existingProduct.quantity
+      : 0;
+
+    // Prevent adding beyond available stock
+    if (currentQuantity >= availableStock) {
+      showNotification(
+        `Only ${availableStock} items are available in stock!`,
+        "error"
+      );
+      return;
+    }
+
+    // Update cart
     setCart((previousCart) => {
-      const existingProduct = previousCart.find(
+      const existingItem = previousCart.find(
         (item) => item.id === latestProduct.id
       );
 
-      if (existingProduct) {
-        if (existingProduct.quantity >= availableStock) {
-          showNotification(
-            `Only ${availableStock} items are available in stock!`,
-            "error"
-          );
-          return previousCart;
-        }
-
+      if (existingItem) {
         return previousCart.map((item) =>
           item.id === latestProduct.id
             ? {
@@ -356,8 +390,15 @@ const addToCart = async (product) => {
       ];
     });
 
+    // Show success notification
+    showNotification(
+      `${latestProduct.name} added to cart successfully!`,
+      "success"
+    );
+
   } catch (error) {
     console.error("Unable to verify product stock:", error);
+
     showNotification(
       "Unable to check stock. Please try again.",
       "error"
@@ -424,13 +465,23 @@ const hasStockIssues = cart.some((item) => {
   );
 
   // WISHLIST
-  const toggleWishlist = (product) => {
-    setWishlist((previous) =>
-      previous.some((item) => item.id === product.id)
-        ? previous.filter((item) => item.id !== product.id)
-        : [...previous, product]
-    );
-  };
+ const toggleWishlist = (product) => {
+  const alreadyWishlisted = wishlist.some(
+    (item) => item.id === product.id
+  );
+
+  setWishlist((previous) =>
+    alreadyWishlisted
+      ? previous.filter((item) => item.id !== product.id)
+      : [...previous, product]
+  );
+
+  if (alreadyWishlisted) {
+    showNotification("Removed from Wishlist", "success");
+  } else {
+    showNotification("Added to Wishlist", "success");
+  }
+};
 
   // CUSTOMER FORM
   const handleCustomerChange = (e) => {
@@ -782,18 +833,48 @@ const handleLogout = async () => {
       {/* HOME PAGE */}
       {!showCheckout && !showLogin && !showRegister && !showForgotPassword && !showMyOrders && (
         <>
-          <Hero />
+          <Hero
+            onShopClick={(selectedCategory) => {
+              handleNavigate("shop");
+              handleCategory(selectedCategory);
+            }}
+          />
 
           {/* PRODUCTS SECTION */}
-          <section className="products-section" id="categories">
+          <section className="products-section" id="shop">
 
-            <p className="section-subtitle">
-              EXPLORE OUR COLLECTION
-            </p>
+           <p className="section-subtitle">
+            EXPLORE OUR COLLECTION
+          </p>
 
-            <h2>Shop By Category</h2>
+          <h2>
+            {shopView === "categories"
+              ? "Shop By Category"
+              : category === "All"
+              ? "Shop All Products"
+              : `${category} Collection`}
+          </h2>
+          {shopView === "categories" && (
+          <div className="category-card-grid">
 
+            {["Women", "Men", "Accessories"].map((item) => (
+              <button
+                type="button"
+                key={item}
+                className="category-card"
+                onClick={() => handleCategory(item)}
+              >
+                <h3>{item}</h3>
+                <p>Explore {item} Collection</p>
+                <span>Shop Now →</span>
+              </button>
+            ))}
+
+          </div>
+        )}
             {/* CATEGORY FILTER */}
+            {shopView === "shop" && (
+            <>
             <div className="category-buttons">
               {["All", "Women", "Men", "Accessories"].map((item) => (
                 <button
@@ -830,7 +911,7 @@ const handleLogout = async () => {
             {error && <p className="error-message">{error}</p>}
 
             {/* PRODUCT GRID */}
-            {!loading && !error && (
+            {!error && (
               <>
                 <div className="product-grid">
                   {products.length > 0 ? (
@@ -856,7 +937,7 @@ const handleLogout = async () => {
                   <div className="pagination">
 
                     <button
-                      disabled={currentPage === 1}
+                      disabled={loading || currentPage === 1}
                       onClick={() =>
                         setCurrentPage(currentPage - 1)
                       }
@@ -869,7 +950,7 @@ const handleLogout = async () => {
                     </span>
 
                     <button
-                      disabled={currentPage >= totalPages}
+                      disabled={loading || currentPage >= totalPages}
                       onClick={() =>
                         setCurrentPage(currentPage + 1)
                       }
@@ -881,6 +962,8 @@ const handleLogout = async () => {
                 )}
               </>
             )}
+           </>
+           )}
           </section>
 
           {/* WISHLIST */}
@@ -1050,9 +1133,10 @@ const handleLogout = async () => {
             className="back-shopping-btn"
             onClick={() => {
               setShowCheckout(false);
+              setShopView("shop");
 
               setTimeout(() => {
-                document.getElementById("categories")?.scrollIntoView({
+                document.getElementById("shop")?.scrollIntoView({
                   behavior: "smooth",
                   block: "start",
                 });
@@ -1068,6 +1152,7 @@ const handleLogout = async () => {
         {/* LOGIN PAGE */}
           {showLogin && (
             <Login
+              isCheckoutLogin={showCheckout}
               onLogin={async ({ email, password }) => {
                 try {
                   await API.get("csrf/");
