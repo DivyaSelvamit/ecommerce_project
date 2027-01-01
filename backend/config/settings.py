@@ -36,6 +36,8 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = 0
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SAMESITE = "None"
+    CSRF_COOKIE_SAMESITE = "None"
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -184,10 +186,14 @@ DEFAULT_FROM_EMAIL = "noreply@stylenest.example"
 # React frontend connection
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
+    "https://stylenest-frontend.onrender.com",
 ]
+
 CORS_ALLOW_CREDENTIALS = True
+
 CSRF_TRUSTED_ORIGINS = [
     "http://localhost:5173",
+    "https://stylenest-frontend.onrender.com",
 ]
 # Django REST Framework
 REST_FRAMEWORK = {
