@@ -36,3 +36,8 @@ __pycache__/
 # Node.js
 node_modules/
 dist/
+# Database backups
+*.sql
+
+# Django collected static files
+backend/staticfiles/
